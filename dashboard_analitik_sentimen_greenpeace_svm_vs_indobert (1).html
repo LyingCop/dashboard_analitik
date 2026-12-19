@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Analitik Sentimen Publik: Aksi Greenpeace di Bundaran HI (SVM vs IndoBERT)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tailwind Custom Configuration -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            emerald: '#059669',
+                            teal: '#0d9488',
+                            indigo: '#4f46e5',
+                            slate: '#334155',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom subtle scrollbar & smooth transitions */
+        html { scroll-behavior: smooth; }
+        body { font-family: 'Inter', system-ui, sans-serif; background-color: #f8fafc; color: #0f172a; }
+        .tab-panel { display: none; animation: fadeIn 0.28s ease-out forwards; }
+        .tab-panel.active { display: block; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Card subtle lift on hover */
+        .kpi-card { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+        .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04); }
+        /* Confusion Matrix Cell Hover */
+        .cm-cell { transition: all 0.18s ease; cursor: pointer; }
+        .cm-cell:hover, .cm-cell.selected { transform: scale(1.04); box-shadow: 0 0 0 2px #0f172a, 0 8px 16px -4px rgba(15, 23, 42, 0.15); z-index: 10; position: relative; }
+        /* Custom Scrollbar for tables */
+        .custom-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        /* Chart container height control */
+        .chart-box { position: relative; width: 100%; height: 290px; }
+        @media (min-width: 1024px) { .chart-box { height: 320px; } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col">
+
+    <!-- HEADER UTAMA -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-600/20">
+                        <svg class="w-7 h-7 sm:w-8 sm:h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+                        </svg>
+                    </div>
+                    <div class="flex flex-col justify-center">
+                        <h1 class="text-base sm:text-xl font-bold tracking-tight text-slate-900 leading-tight">
+                            Dashboard Analitik Sentimen Publik: Aksi Greenpeace di Bundaran HI <span class="text-emerald-700">(SVM vs IndoBERT)</span>
+                        </h1>
+                        <p class="text-xs sm:text-sm text-slate-600 font-medium leading-snug mt-0.5">
+                            I Nyoman Yuda Sugiantara (230030448) — ITB STIKOM Bali
+                        </p>
+                        <p class="text-[11px] sm:text-xs text-slate-500 leading-snug">
+                            Dataset Platform X (20 Oktober – 20 November 2026)
+                        </p>
+                    </div>
+                </div>
+                <!-- Legenda Cepat Model -->
+                <div class="flex items-center gap-3 self-start md:self-center bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium shrink-0">
+                    <span class="flex items-center gap-1.5 text-slate-700">
+                        <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span> SVM (TF-IDF)
+                    </span>
+                    <span class="text-slate-300">|</span>
+                    <span class="flex items-center gap-1.5 text-slate-700">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span> IndoBERT
+                    </span>
+                </div>
+            </div>
+
+            <!-- Navigasi Tab Responsif -->
+            <nav class="flex items-center gap-1.5 mt-4 overflow-x-auto custom-scroll pb-1 -mb-1" aria-label="Tabs">
+                <button onclick="switchTab('overview')" id="tab-btn-overview" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap bg-emerald-600 text-white shadow-sm">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/></svg>
+                    Ringkasan Utama
+                </button>
+                <button onclick="switchTab('comparison')" id="tab-btn-comparison" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
+                    Komparasi Model
+                </button>
+                <button onclick="switchTab('confusion')" id="tab-btn-confusion" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0112 18.375m9.75-12.75c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125m19.5 0v1.5c0 .621-.504 1.125-1.125 1.125M2.25 5.625v1.5c0 .621.504 1.125 1.125 1.125m0 0h17.25m-17.25 0h7.5c.621 0 1.125.504 1.125 1.125M3.375 8.25c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125m17.25-3.75h-7.5c-.621 0-1.125.504-1.125 1.125m8.625-1.125c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-17.25 0h7.5m-7.5 0c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125M12 10.875v-1.5m0 1.5c0 .621-.504 1.125-1.125 1.125M12 10.875c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0 1.125.504 1.125 1.125M13.125 12h7.5m-7.5 0c-.621 0-1.125.504-1.125 1.125M20.625 12c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-17.25 0h7.5M12 14.625v-1.5m0 1.5c0 .621-.504 1.125-1.125 1.125M12 14.625c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0 1.125.504 1.125 1.125m0 1.5v-1.5m0 0c0-.621.504-1.125 1.125-1.125m0 0h7.5"/></svg>
+                    Confusion Matrix
+                </button>
+                <button onclick="switchTab('training')" id="tab-btn-training" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941"/></svg>
+                    Pelatihan & Optimasi
+                </button>
+                <button onclick="switchTab('samples')" id="tab-btn-samples" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z"/></svg>
+                    Eksplorasi Sampel Teks
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- KONTEN UTAMA -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full">
+
+        <!-- =================================================================== -->
+        <!-- TAB 1: RINGKASAN UTAMA (OVERVIEW)                                   -->
+        <!-- =================================================================== -->
+        <section id="panel-overview" class="tab-panel active space-y-6">
+            <!-- Banner Info Interaktif KPI -->
+            <div id="kpi-info-bar" class="hidden bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-2.5 shadow-md transition-all">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0 animate-pulse"></span>
+                <span id="kpi-info-text">Arahkan kursor ke kartu KPI untuk melihat detail metodologi.</span>
+            </div>
+
+            <!-- 4 Kartu KPI Interaktif -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- KPI 1 -->
+                <div class="kpi-card bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm relative overflow-hidden group"
+                     onmouseenter="showKpiInfo('Total 5.590 unggahan bersih dari Platform X (20 Okt – 20 Nov 2026). Dibagi secara Stratified (random_state=42) menjadi 4.472 data latih (80%) dan 1.118 data uji (20%) untuk menjaga proporsi kelas tetap identik.')"
+                     onmouseleave="hideKpiInfo()">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Dataset</span>
+                        <span class="p-2 rounded-xl bg-slate-100 text-slate-600 group-hover:bg-slate-900 group-hover:text-white transition-colors">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125"/></svg>
+                        </span>
+                    </div>
+                    <div class="mt-3 flex items-baseline gap-2">
+                        <span class="text-3xl font-extrabold text-slate-900">5.590</span>
+                        <span class="text-xs font-medium text-slate-500">unggahan</span>
+                    </div>
+                    <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+                        <span>Latih: <strong class="text-slate-800">4.472</strong> (80%)</span>
+                        <span>Uji: <strong class="text-slate-800">1.118</strong> (20%)</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">Stratified split (random_state=42)</p>
+                </div>
+
+                <!-- KPI 2 -->
+                <div class="kpi-card bg-white rounded-2xl p-5 border border-emerald-200/80 shadow-sm relative overflow-hidden group"
+                     onmouseenter="showKpiInfo('IndoBERT mencapai Akurasi 79,79% pada 1.118 data uji (891 prediksi benar), unggul +2,51 poin persentase dibandingkan SVM TF-IDF yang memperoleh Akurasi 77,28% (864 prediksi benar).')"
+                     onmouseleave="hideKpiInfo()">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Akurasi Tertinggi</span>
+                        <span class="p-2 rounded-xl bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        </span>
+                    </div>
+                    <div class="mt-3 flex items-baseline gap-2">
+                        <span class="text-3xl font-extrabold text-emerald-700">79,79%</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">+2,51 pp</span>
+                    </div>
+                    <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+                        <span>Model: <strong class="text-emerald-700">IndoBERT</strong></span>
+                        <span>SVM: <strong class="text-indigo-700">77,28%</strong></span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">Unggul +2,51 poin persentase</p>
+                </div>
+
+                <!-- KPI 3 -->
+                <div class="kpi-card bg-white rounded-2xl p-5 border border-teal-200/80 shadow-sm relative overflow-hidden group"
+                     onmouseenter="showKpiInfo('Macro F1-Score adalah metrik paling adil untuk dataset tidak seimbang. IndoBERT unggul +3,67 pp berkat lonjakan performa signifikan pada kelas minoritas Netral (F1: 67,78% vs SVM 58,31%).')"
+                     onmouseleave="hideKpiInfo()">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-teal-700">Macro F1 Tertinggi</span>
+                        <span class="p-2 rounded-xl bg-teal-50 text-teal-600 group-hover:bg-teal-600 group-hover:text-white transition-colors">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
+                        </span>
+                    </div>
+                    <div class="mt-3 flex items-baseline gap-2">
+                        <span class="text-3xl font-extrabold text-teal-700">76,63%</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-200">+3,67 pp</span>
+                    </div>
+                    <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+                        <span>Model: <strong class="text-emerald-700">IndoBERT</strong></span>
+                        <span>SVM: <strong class="text-indigo-700">72,96%</strong></span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">Unggul +3,67 poin persentase</p>
+                </div>
+
+                <!-- KPI 4 -->
+                <div class="kpi-card bg-white rounded-2xl p-5 border border-rose-200/80 shadow-sm relative overflow-hidden group"
+                     onmouseenter="showKpiInfo('Sentimen Negatif mendominasi hampir separuh percakapan publik (49,96% atau 2.793 data), menandakan tingginya kritik warganet terhadap bentuk aksi atau gangguan lalu lintas di Bundaran HI.')"
+                     onmouseleave="hideKpiInfo()">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-rose-700">Kelas Dominan</span>
+                        <span class="p-2 rounded-xl bg-rose-50 text-rose-600 group-hover:bg-rose-600 group-hover:text-white transition-colors">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>
+                        </span>
+                    </div>
+                    <div class="mt-3 flex items-baseline gap-2">
+                        <span class="text-3xl font-extrabold text-rose-600">49,96%</span>
+                        <span class="text-xs font-semibold text-rose-700">Negatif</span>
+                    </div>
+                    <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+                        <span>Jumlah: <strong class="text-slate-800">2.793 data</strong></span>
+                        <span>Positif: <strong class="text-emerald-700">32,95%</strong></span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">Netral: 17,08% (955 data)</p>
+                </div>
+            </div>
+
+            <!-- Toggle Distribusi Keseluruhan vs Data Uji -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900">Distribusi Sentimen Publik</h2>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5" id="dist-subtitle">
+                            Menampilkan proporsi keseluruhan dataset Platform X (N = 5.590 unggahan)
+                        </p>
+                    </div>
+                    <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200 self-start sm:self-center">
+                        <button onclick="updateDistribution('all')" id="btn-dist-all" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm">
+                            Keseluruhan (5.590)
+                        </button>
+                        <button onclick="updateDistribution('test')" id="btn-dist-test" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all">
+                            Data Uji (1.118)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Grid Grafik Batang & Donut -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6 items-center">
+                    <!-- Bar Chart -->
+                    <div class="lg:col-span-7">
+                        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Diagram Batang Frekuensi Kelas</h3>
+                        <div class="chart-box">
+                            <canvas id="distBarChart"></canvas>
+                        </div>
+                    </div>
+                    <!-- Donut Chart -->
+                    <div class="lg:col-span-5">
+                        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Diagram Lingkaran (Donut) Proporsi</h3>
+                        <div class="chart-box">
+                            <canvas id="distDonutChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panel Interpretasi Dinamis saat Hover -->
+                <div id="dist-insight-panel" class="mt-5 p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-start gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg>
+                        </div>
+                        <div>
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700">Interpretasi Distribusi</h4>
+                            <p class="text-xs sm:text-sm text-slate-600 mt-0.5" id="dist-insight-text">
+                                Arahkan kursor ke salah satu batang atau segmen donut untuk melihat rincian jumlah pasti, persentase, dan konteks sentimen.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0 text-xs font-semibold">
+                        <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">Positif</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200">Negatif</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">Netral</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- TAB 2: KOMPARASI MODEL (SVM vs IndoBERT)                            -->
+        <!-- =================================================================== -->
+        <section id="panel-comparison" class="tab-panel space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Grouped Bar Chart 5 Metrik Agregat -->
+                <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+                    <div class="flex items-start justify-between gap-2 mb-4">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">Komparasi 5 Metrik Evaluasi Agregat</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Skor dalam persentase (%) pada data uji (N = 1.118)</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">IndoBERT Unggul 5/5</span>
+                    </div>
+                    <div class="chart-box">
+                        <canvas id="metricsGroupedChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- F1-Score per Kelas -->
+                <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+                    <div class="flex items-start justify-between gap-2 mb-4">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">Perbandingan F1-Score per Kelas Sentimen</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Lonjakan terbesar IndoBERT terjadi pada kelas Netral (+9,47 pp)</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">Netral +9,47 pp</span>
+                    </div>
+                    <div class="chart-box">
+                        <canvas id="f1ClassChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabel Evaluasi Interaktif -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">Tabel Evaluasi Kinerja Model (SVM vs IndoBERT)</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Arahkan kursor ke setiap baris tabel untuk melihat interpretasi analitis di bawahnya.</p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto custom-scroll">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+                            <tr>
+                                <th class="px-5 py-3.5 font-semibold">Metrik Evaluasi</th>
+                                <th class="px-5 py-3.5 font-semibold text-indigo-700 text-right">SVM (TF-IDF)</th>
+                                <th class="px-5 py-3.5 font-semibold text-emerald-700 text-right">IndoBERT</th>
+                                <th class="px-5 py-3.5 font-semibold text-center">Selisih (Δ pp)</th>
+                                <th class="px-5 py-3.5 font-semibold text-center">Unggul</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100" id="eval-table-body">
+                            <!-- Diisi via JavaScript agar hover interaktif mulus -->
+                        </tbody>
+                    </table>
+                </div>
+                <!-- Panel Penjelasan Baris Tabel -->
+                <div id="table-hover-panel" class="bg-emerald-50/70 border-t border-emerald-200/70 px-5 py-3.5 flex items-start gap-3">
+                    <svg class="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <p class="text-xs sm:text-sm text-slate-700" id="table-hover-text">
+                        <strong>Insight Interaktif:</strong> Arahkan kursor ke salah satu baris metrik di atas untuk menampilkan penjelasan mengapa IndoBERT atau SVM lebih unggul pada metrik tersebut.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- TAB 3: CONFUSION MATRIX INTERAKTIF                                  -->
+        <!-- =================================================================== -->
+        <section id="panel-confusion" class="tab-panel space-y-6">
+            <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900">Confusion Matrix 3×3 Interaktif (Data Uji = 1.118)</h2>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Arahkan kursor atau klik salah satu sel matriks untuk menganalisis prediksi benar maupun kesalahan klasifikasi.</p>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
+                            <span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span> Diagonal: Benar
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 font-medium">
+                            <span class="w-2.5 h-2.5 rounded-sm bg-rose-400"></span> Salah Klasifikasi
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Dua Matriks Berdampingan -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-6">
+                    <!-- SVM Matrix -->
+                    <div class="bg-slate-50/70 rounded-2xl p-4 sm:p-5 border border-indigo-100">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="text-sm sm:text-base font-bold text-indigo-900 flex items-center gap-2">
+                                    <span class="w-3 h-3 rounded-full bg-indigo-600"></span>
+                                    Confusion Matrix — SVM (TF-IDF)
+                                </h3>
+                                <p class="text-xs text-slate-500">Total benar: <strong>864 / 1.118</strong> (77,28%)</p>
+                            </div>
+                        </div>
+                        <div id="cm-svm-container" class="w-full overflow-x-auto"></div>
+                    </div>
+
+                    <!-- IndoBERT Matrix -->
+                    <div class="bg-slate-50/70 rounded-2xl p-4 sm:p-5 border border-emerald-100">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="text-sm sm:text-base font-bold text-emerald-900 flex items-center gap-2">
+                                    <span class="w-3 h-3 rounded-full bg-emerald-600"></span>
+                                    Confusion Matrix — IndoBERT
+                                </h3>
+                                <p class="text-xs text-slate-500">Total benar: <strong>891 / 1.118</strong> (79,79%)</p>
+                            </div>
+                        </div>
+                        <div id="cm-indobert-container" class="w-full overflow-x-auto"></div>
+                    </div>
+                </div>
+
+                <!-- Panel Detail Confusion Matrix -->
+                <div id="cm-detail-panel" class="mt-6 p-5 rounded-2xl bg-slate-900 text-white shadow-md transition-all">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2">
+                                <span id="cm-detail-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">Pilih Sel Matriks</span>
+                                <span id="cm-detail-model" class="text-xs text-slate-400 font-medium">SVM & IndoBERT</span>
+                            </div>
+                            <p id="cm-detail-title" class="text-sm sm:text-base font-bold text-white">
+                                Klik atau arahkan kursor ke salah satu sel angka pada matriks di atas
+                            </p>
+                            <p id="cm-detail-desc" class="text-xs sm:text-sm text-slate-300">
+                                Panel ini akan menampilkan status prediksi (True Positive / Kesalahan Klasifikasi), persentase terhadap total kelas aktual, serta interpretasi singkatnya.
+                            </p>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div id="cm-detail-count" class="text-3xl font-extrabold text-emerald-400">—</div>
+                            <div id="cm-detail-pct" class="text-xs text-slate-400">dari kelas aktual</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- TAB 4: PELATIHAN & OPTIMASI MODEL                                   -->
+        <!-- =================================================================== -->
+        <section id="panel-training" class="tab-panel space-y-6">
+            <!-- Kartu Ringkasan Konfigurasi -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-white rounded-2xl p-5 border border-emerald-200/80 shadow-sm flex items-start gap-4">
+                    <div class="p-3 rounded-xl bg-emerald-50 text-emerald-700 shrink-0">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v17.25m0 0c-1.472 0-2.882.265-4.185.75M12 20.25c1.472 0 2.882.265 4.185.75M18.75 4.97A48.416 48.416 0 0012 4.5c-2.291 0-4.545.16-6.75.47m13.5 0c1.01.143 2.01.317 3 .52m-3-.52l2.62 10.726c.122.499-.106 1.028-.589 1.202a5.988 5.988 0 01-2.031.352 5.988 5.988 0 01-2.031-.352c-.483-.174-.711-.703-.59-1.202L18.75 4.971zm-16.5.52c.99-.203 1.99-.377 3-.52m0 0l2.62 10.726c.122.499-.106 1.028-.589 1.202a5.989 5.989 0 01-2.031.352 5.989 5.989 0 01-2.031-.352c-.483-.174-.711-.703-.59-1.202L5.25 4.971z"/></svg>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">Pembobotan Kelas IndoBERT (Class Weighting)</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Menyeimbangkan kontribusi loss pada kelas minoritas Netral:</p>
+                        <div class="flex flex-wrap gap-2 mt-2.5">
+                            <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">Positif: 1,006</span>
+                            <span class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold">Negatif: 0,817</span>
+                            <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold">Netral: 1,397</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl p-5 border border-indigo-200/80 shadow-sm flex items-start gap-4">
+                    <div class="p-3 rounded-xl bg-indigo-50 text-indigo-700 shrink-0">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">Efisiensi Pelatihan SVM (TF-IDF)</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Parameter optimal diperoleh melalui 5-Fold Grid Search:</p>
+                        <div class="flex flex-wrap gap-2 mt-2.5">
+                            <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold">Waktu Latih: 0,0934 detik</span>
+                            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold">Fitur TF-IDF: 8.286</span>
+                            <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">C Terbaik: 0.50</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Grafik Fine-Tuning IndoBERT & Optimasi C SVM -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+                    <div class="mb-4">
+                        <h2 class="text-base font-bold text-slate-900">Kurva Fine-Tuning IndoBERT (5 Epochs)</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Arahkan kursor ke titik epoch untuk melihat Accuracy & Macro F1-Score</p>
+                    </div>
+                    <div class="chart-box">
+                        <canvas id="lossEpochChart"></canvas>
+                    </div>
+                    <div class="mt-3 p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-900">
+                        <strong>Catatan Overfitting:</strong> Validation Loss mencapai titik terendah pada <strong>Epoch 2 (0,6651)</strong> sebelum meningkat di Epoch 3–5, sementara metrik Macro F1 terbaik dicapai di <strong>Epoch 4 (76,98%)</strong> dan Accuracy tertinggi di <strong>Epoch 5 (79,79%)</strong>.
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+                    <div class="mb-4">
+                        <h2 class="text-base font-bold text-slate-900">Optimasi Parameter C SVM (5-Fold Grid Search)</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Skor rata-rata validasi silang (Mean CV Macro F1-Score)</p>
+                    </div>
+                    <div class="chart-box">
+                        <canvas id="svmCChart"></canvas>
+                    </div>
+                    <div class="mt-3 p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 text-xs text-indigo-900">
+                        <strong>Hasil Grid Search:</strong> Nilai regulasi <strong>C = 0.50</strong> menghasilkan skor validasi silang terbaik sebesar <strong>0,7240</strong>, menunjukkan keseimbangan optimal antara margin pemisah dan penalti salah klasifikasi.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- TAB 5: EKSPLORASI DATA TEKS (SAMPEL PELABELAN)                      -->
+        <!-- =================================================================== -->
+        <section id="panel-samples" class="tab-panel space-y-6">
+            <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900">Eksplorasi Sampel Pelabelan Sentimen (Tabel 4.2)</h2>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Contoh unggahan asli dari Platform X beserta alasan pemberian label sentimen.</p>
+                    </div>
+                    <!-- Filter & Pencarian -->
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                        <div class="relative">
+                            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+                            <input type="text" id="sample-search" oninput="renderSamples()" placeholder="Cari kata kunci..." class="pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 w-full sm:w-48 transition-all">
+                        </div>
+                        <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+                            <button onclick="setSampleFilter('Semua')" class="sample-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm" data-filter="Semua">Semua</button>
+                            <button onclick="setSampleFilter('Positif')" class="sample-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-emerald-700 hover:bg-emerald-50" data-filter="Positif">Positif</button>
+                            <button onclick="setSampleFilter('Negatif')" class="sample-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-700 hover:bg-rose-50" data-filter="Negatif">Negatif</button>
+                            <button onclick="setSampleFilter('Netral')" class="sample-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-amber-700 hover:bg-amber-50" data-filter="Netral">Netral</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Grid Kartu Sampel -->
+                <div id="samples-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
+                    <!-- Dirender via JS -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-white border-t border-slate-200 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-center text-center text-xs text-slate-500">
+            <p class="w-full text-center">© 2026 <strong class="text-slate-700">I Nyoman Yuda Sugiantara (230030448)</strong> — ITB STIKOM Bali</p>
+        </div>
+    </footer>
+
+    <!-- JAVASCRIPT INTERAKTIF -->
+    <script>
+        // =========================================================================
+        // 1. DATA & KONFIGURASI GLOBAL
+        // =========================================================================
+        const distData = {
+            all: {
+                subtitle: 'Menampilkan proporsi keseluruhan dataset Platform X (N = 5.590 unggahan)',
+                counts: [1842, 2793, 955],
+                pcts: ['32,95%', '49,96%', '17,08%'],
+                total: 5590,
+                insights: [
+                    'Sentimen Positif (1.842 data / 32,95%): Publik yang mendukung pesan kampanye lingkungan dan mengapresiasi keberanian aksi Greenpeace di Bundaran HI.',
+                    'Sentimen Negatif (2.793 data / 49,96%): Kelas dominan. Mayoritas kritik menyoroti gangguan ketertiban umum, kemacetan, atau skeptisisme terhadap efektivitas aksi.',
+                    'Sentimen Netral (955 data / 17,08%): Unggahan bersifat informatif, berita faktual, atau pertanyaan tanpa kecenderungan emosi pro maupun kontra.'
+                ]
+            },
+            test: {
+                subtitle: 'Menampilkan proporsi Data Uji Stratified 20% (N = 1.118 unggahan)',
+                counts: [368, 559, 191],
+                pcts: ['32,92%', '50,00%', '17,08%'],
+                total: 1118,
+                insights: [
+                    'Sentimen Positif (368 data / 32,92%): Proporsi terjaga identik dengan keseluruhan dataset berkat pembagian Stratified random_state=42.',
+                    'Sentimen Negatif (559 data / 50,00%): Tepat separuh dari data uji merupakan kelas Negatif, menjadi tolok ukur utama untuk mengevaluasi False Positive/Negative.',
+                    'Sentimen Netral (191 data / 17,08%): Kelas minoritas pada data uji yang membuktikan keunggulan IndoBERT (F1 67,78%) dibanding SVM (F1 58,31%).'
+                ]
+            }
+        };
+
+        const evalTableData = [
+            {
+                metric: 'Accuracy (Keseluruhan)',
+                svm: '77,28%',
+                bert: '79,79%',
+                diff: '+2,51 pp',
+                winner: 'IndoBERT',
+                desc: 'IndoBERT memprediksi benar 891 dari 1.118 data uji (unggul +27 data benar dibanding SVM yang memperoleh 864 data benar).'
+            },
+            {
+                metric: 'Macro Precision',
+                svm: '73,22%',
+                bert: '77,50%',
+                diff: '+4,28 pp',
+                winner: 'IndoBERT',
+                desc: 'Peningkatan presisi rata-rata yang tinggi menunjukkan prediksi IndoBERT jauh lebih tepat sasaran dan mengurangi alarm palsu (False Positive).'
+            },
+            {
+                metric: 'Macro Recall',
+                svm: '72,85%',
+                bert: '75,93%',
+                diff: '+3,08 pp',
+                winner: 'IndoBERT',
+                desc: 'IndoBERT mampu mengenali lebih banyak data aktual dari seluruh kelas, terutama pada kelas minoritas Netral dan dominan Negatif.'
+            },
+            {
+                metric: 'Macro F1-Score',
+                svm: '72,96%',
+                bert: '76,63%',
+                diff: '+3,67 pp',
+                winner: 'IndoBERT',
+                desc: 'Metrik paling adil untuk dataset tidak seimbang. Keunggulan +3,67 pp membuktikan IndoBERT lebih stabil di ketiga kelas sentimen.'
+            },
+            {
+                metric: 'Weighted F1-Score',
+                svm: '77,21%',
+                bert: '79,63%',
+                diff: '+2,42 pp',
+                winner: 'IndoBERT',
+                desc: 'Rata-rata F1 berbobot berdasarkan jumlah sampel kelas tetap menempatkan IndoBERT lebih unggul secara signifikan.'
+            },
+            {
+                metric: 'F1-Score — Kelas Positif',
+                svm: '76,34%',
+                bert: '76,11%',
+                diff: '-0,23 pp',
+                winner: 'SVM',
+                desc: 'Satu-satunya metrik di mana SVM unggul tipis (-0,23 pp). SVM sangat efektif menangkap kata kunci eksplisit bernuansa dukungan positif.'
+            },
+            {
+                metric: 'F1-Score — Kelas Negatif',
+                svm: '84,24%',
+                bert: '85,99%',
+                diff: '+1,75 pp',
+                winner: 'IndoBERT',
+                desc: 'IndoBERT lebih baik memahami kalimat sarkasme dan konteks kritik implisit yang sering terlewat oleh pendekatan bag-of-words TF-IDF pada SVM.'
+            },
+            {
+                metric: 'F1-Score — Kelas Netral',
+                svm: '58,31%',
+                bert: '67,78%',
+                diff: '+9,47 pp',
+                winner: 'IndoBERT',
+                desc: 'Lonjakan terbesar (+9,47 pp)! Kombinasi arsitektur Transformer dan Class Weighting (1,397) membuat IndoBERT sangat unggul membedakan kalimat informatif.'
+            }
+        ];
+
+        const confusionMatrices = {
+            svm: {
+                name: 'SVM (TF-IDF)',
+                color: 'indigo',
+                matrix: [
+                    [292, 43, 33], // Aktual Positif (368)
+                    [58, 465, 36], // Aktual Negatif (559)
+                    [47, 37, 107]  // Aktual Netral (191)
+                ]
+            },
+            indobert: {
+                name: 'IndoBERT',
+                color: 'emerald',
+                matrix: [
+                    [265, 74, 29], // Aktual Positif (368)
+                    [40, 503, 16], // Aktual Negatif (559)
+                    [27, 41, 123]  // Aktual Netral (191)
+                ]
+            }
+        };
+        const classLabels = ['Positif', 'Negatif', 'Netral'];
+        const classTotals = [368, 559, 191];
+
+        const samplePosts = [
+            {
+                label: 'Positif',
+                text: 'Salut banget sama keberanian aktivis Greenpeace di Bundaran HI. Suara tentang krisis iklim memang harus terus digaungkan biar pemangku kebijakan melek!',
+                reason: 'Mengandung ekspresi dukungan dan apresiasi eksplisit ("salut banget", "harus terus digaungkan") terhadap misi lingkungan.'
+            },
+            {
+                label: 'Positif',
+                text: 'Aksi damai yang keren dan kreatif, tidak merusak fasilitas umum. Semoga pesan darurat iklim ini didengar pemerintah dan masyarakat luas.',
+                reason: 'Penilaian positif terhadap cara penyampaian aksi serta harapan baik untuk isu yang diperjuangkan.'
+            },
+            {
+                label: 'Negatif',
+                text: 'Mau kampanye lingkungan ya silakan, tapi jangan di Bundaran HI pas jam sibuk dong! Bikin macet parah dan ganggu orang mau kerja.',
+                reason: 'Menunjukkan ketidaksetujuan dan keluhan langsung terkait dampak kemacetan dan gangguan aktivitas publik.'
+            },
+            {
+                label: 'Negatif',
+                text: 'Aksi gini mah cuma cari panggung doang, habis itu sampahnya juga berceceran di jalan. Ironis banget katanya peduli lingkungan.',
+                reason: 'Nada sinis dan kritik tajam yang mempertanyakan ketulusan serta konsistensi aksi Greenpeace.'
+            },
+            {
+                label: 'Netral',
+                text: 'Sejumlah aktivis Greenpeace menggelar aksi unjuk rasa di kawasan Bundaran HI, Jakarta Pusat, pagi ini dengan membawa spanduk bertema iklim.',
+                reason: 'Kalimat berita faktual tanpa mengandung opini, dukungan, maupun kecaman emosional.'
+            },
+            {
+                label: 'Netral',
+                text: 'Info lalu lintas terkini di sekitar Bundaran HI terpantau ramai lancar pasca pembubaran aksi Greenpeace sekitar pukul 11.00 WIB.',
+                reason: 'Bersifat murni informatif mengenai situasi lalu lintas dan waktu pelaksanaan kegiatan.'
+            }
+        ];
+
+        // Global Chart Instances
+        let distBarChart, distDonutChart, metricsGroupedChart, f1ClassChart, lossEpochChart, svmCChart;
+        let currentSampleFilter = 'Semua';
+
+        // =========================================================================
+        // 2. NAVIGASI TAB
+        // =========================================================================
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            document.getElementById('panel-' + tabId).classList.add('active');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-emerald-600', 'text-white', 'shadow-sm', 'font-semibold');
+                btn.classList.add('text-slate-600', 'hover:bg-slate-100', 'hover:text-slate-900', 'font-medium');
+            });
+            const activeBtn = document.getElementById('tab-btn-' + tabId);
+            activeBtn.classList.remove('text-slate-600', 'hover:bg-slate-100', 'hover:text-slate-900', 'font-medium');
+            activeBtn.classList.add('bg-emerald-600', 'text-white', 'shadow-sm', 'font-semibold');
+
+            // Resize charts to ensure crisp rendering when tab becomes visible
+            setTimeout(() => {
+                if (tabId === 'overview' && distBarChart) { distBarChart.resize(); distDonutChart.resize(); }
+                if (tabId === 'comparison' && metricsGroupedChart) { metricsGroupedChart.resize(); f1ClassChart.resize(); }
+                if (tabId === 'training' && lossEpochChart) { lossEpochChart.resize(); svmCChart.resize(); }
+            }, 50);
+        }
+
+        // KPI Hover Info
+        function showKpiInfo(text) {
+            const bar = document.getElementById('kpi-info-bar');
+            document.getElementById('kpi-info-text').textContent = text;
+            bar.classList.remove('hidden');
+        }
+        function hideKpiInfo() {
+            document.getElementById('kpi-info-bar').classList.add('hidden');
+        }
+
+        // =========================================================================
+        // 3. INISIALISASI GRAFIK CHART.JS
+        // =========================================================================
+        function initCharts() {
+            Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+            Chart.defaults.color = '#475569';
+
+            // --- TAB 1: Distribusi Bar Chart ---
+            const ctxBar = document.getElementById('distBarChart').getContext('2d');
+            distBarChart = new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: ['Positif', 'Negatif', 'Netral'],
+                    datasets: [{
+                        label: 'Jumlah Data',
+                        data: distData.all.counts,
+                        backgroundColor: ['#10b981', '#f43f5e', '#f59e0b'],
+                        borderRadius: 10,
+                        borderSkipped: false,
+                        barPercentage: 0.62
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    onHover: (event, elements) => {
+                        if (elements.length > 0) {
+                            const idx = elements[0].index;
+                            const mode = document.getElementById('btn-dist-all').classList.contains('bg-white') ? 'all' : 'test';
+                            document.getElementById('dist-insight-text').textContent = distData[mode].insights[idx];
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            padding: 12,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: function(ctx) {
+                                    const mode = document.getElementById('btn-dist-all').classList.contains('bg-white') ? 'all' : 'test';
+                                    const pct = distData[mode].pcts[ctx.dataIndex];
+                                    return ` ${ctx.parsed.y.toLocaleString('id-ID')} unggahan (${pct})`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // --- TAB 1: Distribusi Donut Chart ---
+            const ctxDonut = document.getElementById('distDonutChart').getContext('2d');
+            distDonutChart = new Chart(ctxDonut, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Positif', 'Negatif', 'Netral'],
+                    datasets: [{
+                        data: distData.all.counts,
+                        backgroundColor: ['#10b981', '#f43f5e', '#f59e0b'],
+                        borderWidth: 3,
+                        borderColor: '#ffffff',
+                        hoverOffset: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '64%',
+                    onHover: (event, elements) => {
+                        if (elements.length > 0) {
+                            const idx = elements[0].index;
+                            const mode = document.getElementById('btn-dist-all').classList.contains('bg-white') ? 'all' : 'test';
+                            document.getElementById('dist-insight-text').textContent = distData[mode].insights[idx];
+                        }
+                    },
+                    plugins: {
+                        legend: { position: 'bottom', labels: { usePointStyle: true, padding: 16, font: { weight: '600' } } },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            padding: 12,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: function(ctx) {
+                                    const mode = document.getElementById('btn-dist-all').classList.contains('bg-white') ? 'all' : 'test';
+                                    const pct = distData[mode].pcts[ctx.dataIndex];
+                                    return ` ${ctx.label}: ${ctx.parsed.toLocaleString('id-ID')} (${pct})`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // --- TAB 2: Grouped Bar Chart 5 Metrik Agregat ---
+            const ctxGrouped = document.getElementById('metricsGroupedChart').getContext('2d');
+            metricsGroupedChart = new Chart(ctxGrouped, {
+                type: 'bar',
+                data: {
+                    labels: ['Accuracy', 'Macro Prec.', 'Macro Recall', 'Macro F1', 'Weighted F1'],
+                    datasets: [
+                        {
+                            label: 'SVM (TF-IDF)',
+                            data: [77.28, 73.22, 72.85, 72.96, 77.21],
+                            backgroundColor: '#4f46e5',
+                            borderRadius: 6
+                        },
+                        {
+                            label: 'IndoBERT',
+                            data: [79.79, 77.50, 75.93, 76.63, 79.63],
+                            backgroundColor: '#059669',
+                            borderRadius: 6
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { usePointStyle: true } },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            padding: 12,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2).replace('.', ',')}%`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: { min: 65, max: 85, grid: { color: '#f1f5f9' }, ticks: { callback: v => v + '%' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // --- TAB 2: F1-Score per Kelas ---
+            const ctxF1 = document.getElementById('f1ClassChart').getContext('2d');
+            f1ClassChart = new Chart(ctxF1, {
+                type: 'bar',
+                data: {
+                    labels: ['Positif', 'Negatif', 'Netral'],
+                    datasets: [
+                        {
+                            label: 'SVM (TF-IDF)',
+                            data: [76.34, 84.24, 58.31],
+                            backgroundColor: '#6366f1',
+                            borderRadius: 8
+                        },
+                        {
+                            label: 'IndoBERT',
+                            data: [76.11, 85.99, 67.78],
+                            backgroundColor: '#10b981',
+                            borderRadius: 8
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { usePointStyle: true } },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            padding: 12,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2).replace('.', ',')}%`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: { min: 50, max: 95, grid: { color: '#f1f5f9' }, ticks: { callback: v => v + '%' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // --- TAB 4: Fine-Tuning IndoBERT Loss ---
+            const epochMeta = [
+                'Acc: 74,15% | Macro F1: 69,82%',
+                'Acc: 77,28% | Macro F1: 74,35%',
+                'Acc: 79,25% | Macro F1: 76,22%',
+                'Acc: 79,70% | Macro F1: 76,98%',
+                'Acc: 79,79% | Macro F1: 76,63%'
+            ];
+            const ctxLoss = document.getElementById('lossEpochChart').getContext('2d');
+            lossEpochChart = new Chart(ctxLoss, {
+                type: 'line',
+                data: {
+                    labels: ['Epoch 1', 'Epoch 2', 'Epoch 3', 'Epoch 4', 'Epoch 5'],
+                    datasets: [
+                        {
+                            label: 'Training Loss',
+                            data: [0.7547, 0.5288, 0.3476, 0.2310, 0.2089],
+                            borderColor: '#059669',
+                            backgroundColor: 'rgba(5, 150, 105, 0.1)',
+                            fill: true,
+                            tension: 0.35,
+                            pointRadius: 5,
+                            pointHoverRadius: 7
+                        },
+                        {
+                            label: 'Validation Loss',
+                            data: [0.7107, 0.6651, 0.7167, 0.7810, 0.7997],
+                            borderColor: '#f43f5e',
+                            backgroundColor: 'transparent',
+                            borderDash: [5, 5],
+                            tension: 0.35,
+                            pointRadius: 5,
+                            pointHoverRadius: 7
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top', labels: { usePointStyle: true } },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            padding: 12,
+                            cornerRadius: 8,
+                            callbacks: {
+                                afterBody: items => {
+                                    const idx = items[0].dataIndex;
+                                    return `\nEvaluasi Val: ${epochMeta[idx]}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: { min: 0.1, max: 0.9, grid: { color: '#f1f5f9' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // --- TAB 4: Optimasi C SVM ---
+            const ctxSvmC = document.getElementById('svmCChart').getContext('2d');
+            svmCChart = new Chart(ctxSvmC, {
+                type: 'bar',
+                data: {
+                    labels: ['C=0.01', 'C=0.10', 'C=0.50 (Best)', 'C=1.00', 'C=5.00', 'C=10.00'],
+                    datasets: [{
+                        label: '5-Fold CV Macro F1',
+                        data: [0.5819, 0.7056, 0.7240, 0.7213, 0.7070, 0.6977],
+                        backgroundColor: ['#cbd5e1', '#818cf8', '#059669', '#6366f1', '#94a3b8', '#cbd5e1'],
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            padding: 12,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: ctx => ` Mean CV F1: ${ctx.parsed.y.toFixed(4)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: { min: 0.50, max: 0.76, grid: { color: '#f1f5f9' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        // Toggle Distribusi Keseluruhan vs Data Uji
+        function updateDistribution(mode) {
+            const btnAll = document.getElementById('btn-dist-all');
+            const btnTest = document.getElementById('btn-dist-test');
+            if (mode === 'all') {
+                btnAll.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm';
+                btnTest.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all';
+            } else {
+                btnTest.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm';
+                btnAll.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all';
+            }
+            document.getElementById('dist-subtitle').textContent = distData[mode].subtitle;
+            distBarChart.data.datasets[0].data = distData[mode].counts;
+            distBarChart.update();
+            distDonutChart.data.datasets[0].data = distData[mode].counts;
+            distDonutChart.update();
+            document.getElementById('dist-insight-text').textContent = distData[mode].insights[1];
+        }
+
+        // =========================================================================
+        // 4. RENDER TABEL EVALUASI INTERAKTIF
+        // =========================================================================
+        function renderEvalTable() {
+            const tbody = document.getElementById('eval-table-body');
+            tbody.innerHTML = evalTableData.map((row, i) => `
+                <tr class="hover:bg-emerald-50/50 transition-colors cursor-pointer"
+                    onmouseenter="updateTableHover(${i})">
+                    <td class="px-5 py-3.5 font-semibold text-slate-800">${row.metric}</td>
+                    <td class="px-5 py-3.5 text-right font-mono font-medium text-indigo-700">${row.svm}</td>
+                    <td class="px-5 py-3.5 text-right font-mono font-bold text-emerald-700">${row.bert}</td>
+                    <td class="px-5 py-3.5 text-center">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold ${row.diff.startsWith('+') ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'}">
+                            ${row.diff}
+                        </span>
+                    </td>
+                    <td class="px-5 py-3.5 text-center">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${row.winner === 'IndoBERT' ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white'}">
+                            ${row.winner}
+                        </span>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        function updateTableHover(idx) {
+            const row = evalTableData[idx];
+            document.getElementById('table-hover-text').innerHTML = `<strong>${row.metric} (${row.winner} Unggul ${row.diff}):</strong> ${row.desc}`;
+        }
+
+        // =========================================================================
+        // 5. RENDER CONFUSION MATRIX 3x3 INTERAKTIF
+        // =========================================================================
+        function renderConfusionMatrix(key, containerId) {
+            const model = confusionMatrices[key];
+            const container = document.getElementById(containerId);
+
+            let html = `
+                <table class="w-full border-separate border-spacing-1.5 text-center">
+                    <thead>
+                        <tr>
+                            <th class="w-24 text-[10px] uppercase tracking-wider text-slate-400 font-semibold text-left pl-1">Aktual \\ Pred</th>
+                            ${classLabels.map(l => `<th class="text-xs font-bold text-slate-700 py-1">${l}</th>`).join('')}
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            model.matrix.forEach((row, rIdx) => {
+                html += `<tr>
+                    <td class="text-xs font-bold text-slate-700 text-left pl-1 whitespace-nowrap">
+                        ${classLabels[rIdx]} <span class="text-[10px] font-normal text-slate-400">(${classTotals[rIdx]})</span>
+                    </td>`;
+                row.forEach((val, cIdx) => {
+                    const isDiag = rIdx === cIdx;
+                    const ratio = val / classTotals[rIdx];
+                    let bgClass = isDiag
+                        ? (ratio > 0.75 ? 'bg-emerald-600 text-white' : 'bg-emerald-500 text-white')
+                        : (val >= 50 ? 'bg-rose-200 text-rose-900' : 'bg-rose-50 text-rose-800 border border-rose-200/70');
+                    const pct = (ratio * 100).toFixed(1).replace('.', ',');
+
+                    html += `
+                        <td>
+                            <div class="cm-cell rounded-xl py-4 px-2 ${bgClass}"
+                                 onmouseenter="showCmDetail('${key}', ${rIdx}, ${cIdx}, ${val}, this)"
+                                 onclick="showCmDetail('${key}', ${rIdx}, ${cIdx}, ${val}, this)">
+                                <div class="text-xl font-extrabold leading-none">${val}</div>
+                                <div class="text-[11px] opacity-85 mt-1 font-medium">${pct}%</div>
+                            </div>
+                        </td>
+                    `;
+                });
+                html += `</tr>`;
+            });
+            html += `</tbody></table>`;
+            container.innerHTML = html;
+        }
+
+        function showCmDetail(modelKey, actualIdx, predIdx, val, el) {
+            document.querySelectorAll('.cm-cell').forEach(c => c.classList.remove('selected'));
+            if (el) el.classList.add('selected');
+
+            const modelName = confusionMatrices[modelKey].name;
+            const actualLabel = classLabels[actualIdx];
+            const predLabel = classLabels[predIdx];
+            const totalActual = classTotals[actualIdx];
+            const pct = ((val / totalActual) * 100).toFixed(2).replace('.', ',');
+            const isCorrect = actualIdx === predIdx;
+
+            const badge = document.getElementById('cm-detail-badge');
+            badge.textContent = isCorrect ? 'Benar (True Positive)' : 'Kesalahan Klasifikasi';
+            badge.className = isCorrect
+                ? 'px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
+                : 'px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-400/30';
+
+            document.getElementById('cm-detail-model').textContent = modelName;
+            document.getElementById('cm-detail-title').textContent = isCorrect
+                ? `${val} data aktual ${actualLabel} berhasil diprediksi benar sebagai ${predLabel}`
+                : `${val} data aktual ${actualLabel} salah diprediksi sebagai ${predLabel} oleh ${modelName}`;
+            document.getElementById('cm-detail-desc').textContent = isCorrect
+                ? `Mewakili ${pct}% dari total ${totalActual} sampel aktual kelas ${actualLabel} pada data uji.`
+                : `Kesalahan ini mengurangi nilai Recall kelas ${actualLabel} dan Precision kelas ${predLabel} sebesar ${pct}% dari total ${totalActual} data aktual ${actualLabel}.`;
+            document.getElementById('cm-detail-count').textContent = val;
+            document.getElementById('cm-detail-count').className = isCorrect ? 'text-3xl font-extrabold text-emerald-400' : 'text-3xl font-extrabold text-rose-400';
+            document.getElementById('cm-detail-pct').textContent = `${pct}% dari ${totalActual} data aktual`;
+        }
+
+        // =========================================================================
+        // 6. EKSPLORASI SAMPEL PELABELAN (TAB 5)
+        // =========================================================================
+        function setSampleFilter(filter) {
+            currentSampleFilter = filter;
+            document.querySelectorAll('.sample-filter-btn').forEach(btn => {
+                if (btn.dataset.filter === filter) {
+                    btn.className = 'sample-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm';
+                } else {
+                    const colorMap = { Positif: 'text-emerald-700', Negatif: 'text-rose-700', Netral: 'text-amber-700', Semua: 'text-slate-600' };
+                    btn.className = `sample-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-medium ${colorMap[btn.dataset.filter]} hover:bg-slate-200/60`;
+                }
+            });
+            renderSamples();
+        }
+
+        function renderSamples() {
+            const q = document.getElementById('sample-search').value.toLowerCase();
+            const grid = document.getElementById('samples-grid');
+            const filtered = samplePosts.filter(item => {
+                const matchFilter = currentSampleFilter === 'Semua' || item.label === currentSampleFilter;
+                const matchQuery = item.text.toLowerCase().includes(q) || item.reason.toLowerCase().includes(q);
+                return matchFilter && matchQuery;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-10 text-sm text-slate-500">Tidak ada sampel unggahan yang sesuai dengan pencarian Anda.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(item => {
+                const badgeStyle = item.label === 'Positif'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : item.label === 'Negatif'
+                        ? 'bg-rose-50 text-rose-700 border-rose-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-200';
+                const borderAccent = item.label === 'Positif' ? 'border-t-emerald-500' : item.label === 'Negatif' ? 'border-t-rose-500' : 'border-t-amber-500';
+                return `
+                    <article class="bg-white rounded-2xl p-4 border border-slate-200 border-t-4 ${borderAccent} shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
+                        <div>
+                            <div class="flex items-center justify-between mb-2.5">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${badgeStyle}">${item.label}</span>
+                                <span class="text-[11px] text-slate-400 font-medium">Platform X</span>
+                            </div>
+                            <p class="text-xs sm:text-sm text-slate-800 leading-relaxed italic">"${item.text}"</p>
+                        </div>
+                        <div class="mt-3 pt-3 border-t border-slate-100">
+                            <p class="text-[11px] text-slate-500"><strong class="text-slate-700">Alasan Label:</strong> ${item.reason}</p>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // =========================================================================
+        // 7. INISIALISASI SAAT HALAMAN DIMUAT
+        // =========================================================================
+        window.onload = function() {
+            initCharts();
+            renderEvalTable();
+            renderConfusionMatrix('svm', 'cm-svm-container');
+            renderConfusionMatrix('indobert', 'cm-indobert-container');
+            renderSamples();
+        };
+    </script>
+</body>
+</html>
